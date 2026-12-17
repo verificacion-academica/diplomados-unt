@@ -217,9 +217,9 @@
     const data1 = imagenABase64(img1);
     const data2 = imagenABase64(img2);
 
-    pdf.addImage(data1, 'JPEG', 10, 10, 277, 190);
+    pdf.addImage(data1, 'JPEG', 0, 0, 297, 210);
     pdf.addPage();
-    pdf.addImage(data2, 'JPEG', 10, 10, 277, 190);
+    pdf.addImage(data2, 'JPEG', 0, 0, 297, 210);
 
     pdf.save('Diplomado-UNT-Lucia-Farfan.pdf');
   }
