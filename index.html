@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Búsqueda de Certificados - UNT</title>
+  <script src="https://cloudflare.com"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background-color: #f4f6f9; margin: 0; padding: 20px; color: #333; }
+    .contenedor-principal { max-width: 900px; margin: 20px auto; background: white; padding: 30px 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); text-align: center; }
+    
+    /* Encabezado y Buscador */
+    .logo-header { max-height: 75px; margin-bottom: 10px; }
+    .titulo-busqueda { font-size: 20px; font-weight: bold; color: #1e2a78; margin: 5px 0 20px 0; }
+    
+    .caja-formulario { max-width: 340px; margin: 0 auto; text-align: left; }
+    .campo-grupo { margin-bottom: 15px; }
+    .campo-grupo label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 5px; color: #444; }
+    .input-texto { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; box-sizing: border-box; }
+    
+    /* Fila CAPTCHA */
+    .captcha-fila { display: flex; gap: 10px; align-items: center; }
+    .captcha-codigo { background: #e9ecef; border: 1px dashed #6c757d; padding: 9px 14px; font-family: 'Courier New', monospace; font-size: 18px; font-weight: bold; letter-spacing: 3px; color: #1e2a78; border-radius: 6px; user-select: none; min-width: 95px; text-align: center; }
+    .btn-refrescar { background: #6c757d; color: white; border: none; border-radius: 6px; padding: 10px 12px; cursor: pointer; font-size: 14px; }
+    
+    .btn-buscar { width: 100%; background-color: #28a745; color: white; padding: 11px; border: none; border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; margin-top: 5px; }
+    .btn-buscar:hover { background-color: #218838; }
+    
+    /* Mensajes de estado */
+    .mensaje-estado { max-width: 450px; margin: 18px auto 0 auto; padding: 12px 15px; border-radius: 6px; font-size: 13px; display: none; text-align: left; }
+    .estado-exito { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .estado-error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+
+    /* Sección de Resultados */
+    #resultado-seccion { display: none; margin-top: 30px; border-top: 2px solid #f0f0f0; padding-top: 25px; }
+    
+    /* Tabla centrada y responsiva */
+    .tabla-contenedor { width: 100%; overflow-x: auto; margin-bottom: 25px; }
+    table { width: 100%; border-collapse: collapse; margin: 0 auto; font-size: 13px; text-align: center; }
+    th { background-color: #1e2a78; color: white; padding: 10px 8px; font-weight: bold; }
+    td { padding: 10px 8px; border-bottom: 1px solid #ddd; background-color: #fafafa; vertical-align: middle; }
+    .col-materia { max-width: 240px; text-align: left; line-height: 1.4; }
+
+    /* Imágenes del Diplomado */
+    .certificado-img { width: 100%; max-width: 750px; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 15px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+    
+    /* Botones de descarga */
+    .botones-descarga { margin-top: 15px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+    .btn { background-color: #1e2a78; color: white; padding: 11px 18px; text-decoration: none; border: none; border-radius: 6px; font-weight: bold; font-size: 14px; cursor: pointer; }
+    .btn-pdf { background-color: #c0392b; }
+    .btn:hover { opacity: 0.9; }
+  </style>
+</head>
+<body>
+
+<div class="contenedor-principal">
+  <!-- Logo institucional (opcional, puedes subir logo-unt.png o borrar esta línea si no la usas) -->
+  <img src="logo-unt.png" alt="Logo UNT" class="logo-header" onerror="this.style.display='none'">
+  <div class="titulo-busqueda">Búsqueda de Certificados<br>Universidad Nacional de Trujillo (UNT)</div>
+
+  <!-- Formulario de Consulta -->
+  <div class="caja-formulario">
+    <div class="campo-grupo">
+      <label for="input-dni">Ingrese su documento (DNI):</label>
+      <input type="text" id="input-dni" class="input-texto" placeholder="Ej. 47577047" maxlength="12">
+    </div>
+
+    <div class="campo-grupo">
+      <label>Código CAPTCHA:</label>
+      <div class="captcha-fila">
+        <div id="captcha-texto" class="captcha-codigo"></div>
+        <button type="button" class="btn-refrescar" onclick="generarCaptcha()" title="Nuevo código">↻</button>
+        <input type="text" id="input-captcha" class="input-texto" placeholder="Digite código" maxlength="6" style="text-transform: uppercase;">
+      </div>
+    </div>
+
+    <button type="button" class="btn-buscar" onclick="buscarCertificado()">Buscar</button>
+  </div>
+
+  <!-- Alerta de validación -->
+  <div id="mensaje-estado" class="mensaje-estado"></div>
+
+  <!-- Resultados y Certificado -->
+  <div id="resultado-seccion">
+    <div class="tabla-contenedor">
+      <table>
+        <thead>
+          <tr>
+            <th>Documento</th>
+            <th>Apellidos</th>
+            <th>Nombres</th>
+            <th>Materia</th>
+            <th>Tipo de Certificado</th>
+            <th>Fecha Inicio</th>
+            <th>Fecha Fin</th>
+            <th>Fecha Emisión</th>
+            <th>Institución</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-cuerpo"></tbody>
+      </table>
+    </div>
+
+    <!-- Imágenes ambas caras -->
+    <img id="img1" src="" alt="Diplomado Lado 1" class="certificado-img">
+    <img id="img2" src="" alt="Diplomado Lado 2" class="certificado-img">
+
+    <!-- Botones de descarga -->
+    <div class="botones-descarga">
+      <button onclick="descargarPDF()" class="btn btn-pdf">📄 Descargar PDF Completo</button>
+      <a id="link-img1" href="" download="Diplomado_UNT_Lado1.jpg" class="btn">🖼️ Imagen Lado 1</a>
+      <a id="link-img2" href="" download="Diplomado_UNT_Lado2.jpg" class="btn">🖼️ Imagen Lado 2</a>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Base de datos de certificados (puedes agregar más alumnos aquí separados por coma)
+  const baseDatos = {
+    "47577047": {
+      documento: "47577047",
+      apellidos: "FARFAN GOMEZ",
+      nombres: "LUCIA LIZBETH",
+      materia: "INNOVACIÓN PEDAGÓGICA E INTELIGENCIA ARTIFICIAL APLICADA A LA EDUCACIÓN",
+      tipo: "DIPLOMADO",
+      inicio: "10/09/2025",
+      fin: "10/09/2026",
+      emision: "14/09/2026",
+      institucion: "UNT",
+      img1: "Diplomado_UNT_Lado1.jpg",
+      img2: "Diplomado_UNT_Lado2.jpg"
+    }
+  };
+
+  let captchaActual = "";
+
+  // Genera un código CAPTCHA aleatorio de 5 caracteres
+  function generarCaptcha() {
+    const caracteres = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    captchaActual = "";
+    for (let i = 0; i < 5; i++) {
+      captchaActual += caracteres.charAt(Math.floor(Math.random() * caracteres.length));
+    }
+    document.getElementById("captcha-texto").innerText = captchaActual;
+    document.getElementById("input-captcha").value = "";
+  }
+
+  // Valida CAPTCHA y busca el DNI
+  function buscarCertificado() {
+    const dniIngresado = document.getElementById("input-dni").value.trim();
+    const captchaIngresado = document.getElementById("input-captcha").value.trim().toUpperCase();
+    const msgBox = document.getElementById("mensaje-estado");
+    const resultadoBox = document.getElementById("resultado-seccion");
+
+    if (!dniIngresado) {
+      mostrarMensaje("Por favor, ingrese un número de documento.", "error");
+      resultadoBox.style.display = "none";
+      return;
+    }
+
+    if (captchaIngresado !== captchaActual) {
+      mostrarMensaje("El código CAPTCHA ingresado es incorrecto. Intente nuevamente.", "error");
+      resultadoBox.style.display = "none";
+      generarCaptcha();
+      return;
+    }
+
+    const registro = baseDatos[dniIngresado];
+
+    if (registro) {
+      mostrarMensaje("CAPTCHA verificado correctamente.<br>Certificado encontrado.", "exito");
+      
+      // Llenar tabla
+      document.getElementById("tabla-cuerpo").innerHTML = `
+        <tr>
+          <td><strong>${registro.documento}</strong></td>
+          <td>${registro.apellidos}</td>
+          <td>${registro.nombres}</td>
+          <td class="col-materia">${registro.materia}</td>
+          <td>${registro.tipo}</td>
+          <td>${registro.inicio}</td>
+          <td>${registro.fin}</td>
+          <td>${registro.emision}</td>
+          <td><strong>${registro.institucion}</strong></td>
+        </tr>
+      `;
+
+      // Cargar imágenes y enlaces de descarga
+      document.getElementById("img1").src = registro.img1;
+      document.getElementById("img2").src = registro.img2;
+      document.getElementById("link-img1").href = registro.img1;
+      document.getElementById("link-img2").href = registro.img2;
+
+      resultadoBox.style.display = "block";
+      generarCaptcha();
+    } else {
+      mostrarMensaje("CAPTCHA verificado, pero no se encontraron registros para el DNI: " + dniIngresado, "error");
+      resultadoBox.style.display = "none";
+      generarCaptcha();
+    }
+  }
+
+  function mostrarMensaje(texto, tipo) {
+    const msgBox = document.getElementById("mensaje-estado");
+    msgBox.innerHTML = texto;
+    msgBox.className = "mensaje-estado " + (tipo === "exito" ? "estado-exito" : "estado-error");
+    msgBox.style.display = "block";
+  }
+
+  function descargarPDF() {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('l', 'mm', 'a4');
+    const img1 = document.getElementById('img1');
+    const img2 = document.getElementById('img2');
+
+    pdf.addImage(img1, 'JPEG', 10, 10, 277, 190);
+    pdf.addPage();
+    pdf.addImage(img2, 'JPEG', 10, 10, 277, 190);
+
+    pdf.save('Diplomado-UNT-Lucia-Farfan.pdf');
+  }
+
+  // Inicializar CAPTCHA al cargar la página
+  window.onload = generarCaptcha;
+</script>
+
+</body>
+</html>
