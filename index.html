@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Búsqueda de Certificados - UNT</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cloudflare.com"></script>
   <style>
     body { font-family: Arial, sans-serif; background-color: #f4f6f9; margin: 0; padding: 20px; color: #333; }
     .contenedor-principal { max-width: 900px; margin: 20px auto; background: white; padding: 30px 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); text-align: center; }
@@ -53,7 +53,7 @@
   <div class="caja-formulario">
     <div class="campo-grupo">
       <label for="input-dni">Ingrese su documento (DNI):</label>
-      <input type="text" id="input-dni" class="input-texto" placeholder="Ej. 47577047" maxlength="12">
+      <input type="text" id="input-dni" class="input-texto" placeholder="Ej. 12345678" maxlength="12">
     </div>
 
     <div class="campo-grupo">
@@ -94,7 +94,7 @@
     <img id="img2" src="" alt="Diplomado Lado 2" class="certificado-img">
 
     <div class="botones-descarga">
-      <button onclick="descargarPDF()" class="btn btn-pdf">📄 Descargar PDF Completo</button>
+      <button type="button" id="btn-pdf-descarga" onclick="descargarPDF()" class="btn btn-pdf">📄 Descargar PDF Completo</button>
       <a id="link-img1" href="" download="Diplomado_UNT_Lado1.jpg" class="btn">🖼️ Imagen Lado 1</a>
       <a id="link-img2" href="" download="Diplomado_UNT_Lado2.jpg" class="btn">🖼️ Imagen Lado 2</a>
     </div>
@@ -188,15 +188,38 @@
     msgBox.style.display = "block";
   }
 
+  function imagenABase64(imgElement) {
+    const canvas = document.createElement("canvas");
+    canvas.width = imgElement.naturalWidth;
+    canvas.height = imgElement.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(imgElement, 0, 0);
+    return canvas.toDataURL("image/jpeg", 0.95);
+  }
+
   function descargarPDF() {
-    const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF('l', 'mm', 'a4');
+    if (!window.jspdf) {
+      alert("La librería PDF aún está cargando. Intenta de nuevo en 2 segundos.");
+      return;
+    }
+
     const img1 = document.getElementById('img1');
     const img2 = document.getElementById('img2');
 
-    pdf.addImage(img1, 'JPEG', 10, 10, 277, 190);
+    if (!img1.complete || img1.naturalWidth === 0 || !img2.complete || img2.naturalWidth === 0) {
+      alert("Las imágenes del certificado aún no terminan de cargar. Espera un momento y vuelve a presionar el botón.");
+      return;
+    }
+
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('l', 'mm', 'a4');
+
+    const data1 = imagenABase64(img1);
+    const data2 = imagenABase64(img2);
+
+    pdf.addImage(data1, 'JPEG', 10, 10, 277, 190);
     pdf.addPage();
-    pdf.addImage(img2, 'JPEG', 10, 10, 277, 190);
+    pdf.addImage(data2, 'JPEG', 10, 10, 277, 190);
 
     pdf.save('Diplomado-UNT-Lucia-Farfan.pdf');
   }
